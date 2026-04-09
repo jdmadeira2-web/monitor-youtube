@@ -1,0 +1,55 @@
+import requests
+import time
+import os
+
+YT_API_KEY   = os.environ["YT_API_KEY"]
+VIDEO_ID     = "KWoTyfPsqbE"
+INTERVALO    = int(os.environ.get("INTERVALO", "1800"))
+
+TWILIO_SID   = os.environ["TWILIO_SID"]
+TWILIO_TOKEN = os.environ["TWILIO_TOKEN"]
+TWILIO_FROM  = os.environ["TWILIO_FROM"]
+TWILIO_TO    = os.environ["TWILIO_TO"]
+
+MARCOS = [10_000_000, 11_000_000, 12_000_000, 13_000_000,
+          14_000_000, 15_000_000, 16_000_000]
+
+def obter_views():
+    url = (
+        f"https://www.googleapis.com/youtube/v3/videos"
+        f"?part=statistics&id={VIDEO_ID}&key={YT_API_KEY}"
+    )
+    data = requests.get(url).json()
+    return int(data["items"][0]["statistics"]["viewCount"])
+
+def enviar_whatsapp(mensagem):
+    from twilio.rest import Client
+    Client(TWILIO_SID, TWILIO_TOKEN).messages.create(
+        body=mensagem,
+        from_=TWILIO_FROM,
+        to=TWILIO_TO
+    )
+    print(f"✅ Enviado: {mensagem}")
+
+marcos_atingidos = set()
+print("A monitorizar House Tour - Sabrina Carpenter...")
+
+while True:
+    try:
+        views = obter_views()
+        print(f"Views: {views:,} ({views/1_000_000:.2f}M)")
+        for marco in MARCOS:
+            if views >= marco and marco not in marcos_atingidos:
+                marcos_atingidos.add(marco)
+                enviar_whatsapp(
+                    f"🎉 House Tour - Sabrina Carpenter\n"
+                    f"Passou {marco // 1_000_000}M de visualizações!\n"
+                    f"Total: {views:,} views 🚀\n"
+                    f"https://youtube.com/watch?v={VIDEO_ID}"
+                )
+        if all(m in marcos_atingidos for m in MARCOS):
+            print("Todos os marcos atingidos!")
+            break
+    except Exception as e:
+        print(f"Erro: {e}")
+    time.sleep(INTERVALO)
